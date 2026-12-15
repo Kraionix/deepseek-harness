@@ -33,6 +33,9 @@ const wid = (id: string) => id as WorkspaceId
 type RowSlotName =
   | 'sidebar.workspaces.session.menu.item'
   | 'sidebar.workspaces.session.row.action'
+  | 'sidebar.workspaces.workspace.row.trailing'
+  | 'sidebar.workspaces.workspace.row.action'
+  | 'sidebar.workspaces.workspace.row.hover'
   | 'sidebar.session.row.trailing'
   | 'sidebar.session.row.leading'
   | 'sidebar.session.row.hover'
@@ -65,11 +68,11 @@ function SessionNodeItem({ renderSlot = renderNoRowEntries, onRenameRequest = ()
 // Direct header specs hold every access answer unless the case refuses one.
 function ProjectRowItem({
   useWorkspaceAccess = allowAllAccess.useWorkspaceAccess,
-  renderFactorySlot = renderMenuButton, useContextMenuOpener = select => select(null), ...props
-}: Omit<ProjectRowItemProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'useContextMenuOpener' | 'useContextMenu'>
-  & Partial<Pick<ProjectRowItemProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'useContextMenuOpener' | 'useContextMenu'>>) {
+  renderFactorySlot = renderMenuButton, useContextMenuOpener = select => select(null), renderSlot = renderNoRowEntries, ...props
+}: Omit<ProjectRowItemProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'useContextMenuOpener' | 'useContextMenu' | 'renderSlot'>
+  & Partial<Pick<ProjectRowItemProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'useContextMenuOpener' | 'useContextMenu' | 'renderSlot'>>) {
   return <ProjectRowItemComponent {...props} useWorkspaceAccess={useWorkspaceAccess}
-    useContextMenu={props.useContextMenu ?? contextMenuHook()} renderFactorySlot={renderFactorySlot}
+    useContextMenu={props.useContextMenu ?? contextMenuHook()} renderFactorySlot={renderFactorySlot} renderSlot={renderSlot}
     useContextMenuOpener={useContextMenuOpener} />
 }
 
@@ -680,6 +683,69 @@ describe('workspace browser rows', () => {
     expect(useWorkspaceAccess).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: /新建会话/ })).toBeNull()
     expect(fireEvent.contextMenu(screen.getByRole('treeitem'))).toBe(true)
+  })
+
+  it('renders Workspace-row trailing and hover-action seats with the row owner', () => {
+    const onToggle = vi.fn()
+    const group: GroupNode = {
+      key: 'project', workspaceId: wid('project'), cwd: '/projects/project', createdAt: 0, label: 'Project',
+      sessionCount: 0, expanded: false, containsCurrent: false, sessions: [],
+    }
+    const renderSlot: RowRenderSlot = vi.fn((key: RowSlotName, owner: object) => {
+      if (!('workspaceId' in owner) || typeof owner.workspaceId !== 'string') return null
+      return <span key={key} data-seat={key} data-owner={owner.workspaceId} />
+    })
+    const view = render(<ProjectRowItem group={group} onToggle={onToggle} onCreate={vi.fn()} renderSlot={renderSlot} t={t} />)
+    const owner = { workspaceId: wid('project'), displayTitle: 'Project' }
+    expect(renderSlot).toHaveBeenCalledWith('sidebar.workspaces.workspace.row.trailing', owner)
+    expect(renderSlot).toHaveBeenCalledWith('sidebar.workspaces.workspace.row.action', owner)
+    expect(renderSlot).not.toHaveBeenCalledWith('sidebar.workspaces.workspace.row.hover', owner)
+
+    const trailing = view.container.querySelector('[data-seat="sidebar.workspaces.workspace.row.trailing"]')!
+    expect(trailing.parentElement?.previousElementSibling?.textContent).toBe('Project')
+    const actions = trailing.parentElement?.nextElementSibling
+    expect(actions?.className).toContain('rowActions')
+    const action = view.container.querySelector('[data-seat="sidebar.workspaces.workspace.row.action"]')!
+    expect(action.parentElement).toBe(actions)
+    expect(action.previousElementSibling?.getAttribute('aria-label')).toBe('在“Project”中新建会话')
+    fireEvent.click(trailing)
+    fireEvent.click(action)
+    expect(onToggle).not.toHaveBeenCalled()
+  })
+
+  it('renders the Workspace-row hover seat only while its hover card is open', () => {
+    vi.useFakeTimers()
+    try {
+      const group: GroupNode = {
+        key: 'project', workspaceId: wid('project'), cwd: '/projects/project', createdAt: 0, label: 'Project',
+        sessionCount: 0, expanded: false, containsCurrent: false, sessions: [],
+      }
+      const renderSlot: RowRenderSlot = vi.fn((key: RowSlotName, owner: object) => {
+        if (!('workspaceId' in owner) || typeof owner.workspaceId !== 'string') return null
+        return <span key={key} data-seat={key} data-owner={owner.workspaceId} />
+      })
+      render(<ProjectRowItem group={group} onToggle={vi.fn()} onCreate={vi.fn()} renderSlot={renderSlot} t={t} />)
+      const owner = { workspaceId: wid('project'), displayTitle: 'Project' }
+      expect(renderSlot).not.toHaveBeenCalledWith('sidebar.workspaces.workspace.row.hover', owner)
+      fireEvent.pointerEnter(screen.getByRole('treeitem').parentElement as HTMLElement)
+      act(() => { vi.advanceTimersByTime(800) })
+      expect(renderSlot).toHaveBeenCalledWith('sidebar.workspaces.workspace.row.hover', owner)
+      const section = document.querySelector('[data-seat="sidebar.workspaces.workspace.row.hover"]')
+      expect(section).toBeTruthy()
+      expect(section?.previousElementSibling?.textContent).toMatch(/^创建于/)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('omits every Workspace-row seat for the ungrouped bucket', () => {
+    const group: GroupNode = {
+      key: 'ungrouped', workspaceId: undefined, cwd: undefined, createdAt: undefined, label: '',
+      sessionCount: 0, expanded: false, containsCurrent: false, sessions: [],
+    }
+    const renderSlot: RowRenderSlot = vi.fn((_key: RowSlotName, _owner: object) => null)
+    render(<ProjectRowItem group={group} onToggle={vi.fn()} onCreate={vi.fn()} renderSlot={renderSlot} t={t} />)
+    expect(renderSlot).not.toHaveBeenCalled()
   })
 
   it('session row drags and renames from its title only while its access snapshot allows each', () => {

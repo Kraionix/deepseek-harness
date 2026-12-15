@@ -312,7 +312,7 @@ describe('ui-workspace apply', () => {
     expect(after.slots.entries('shell.overlay')).toHaveLength(3)
   })
 
-  it('declares the two Session row lists and registers the shipped actions and overlay surfaces into them', async () => {
+  it('declares the Session and Workspace row lists and registers the shipped actions and overlay surfaces into them', async () => {
     const b = await bench()
     declare(b.slots, 'sidebar.workspaces', 'shell.overlay')
     await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 })).await()
@@ -324,6 +324,9 @@ describe('ui-workspace apply', () => {
     expect(b.slots.spec(ROW_ACTION)).toEqual({ kind: 'list', scope: 'root' })
     expect(b.slots.spec('sidebar.session.row.trailing')).toEqual({ kind: 'list', scope: 'root', inline: true })
     expect(b.slots.spec('sidebar.session.row.leading')).toEqual({ kind: 'list', scope: 'root', inline: true })
+    expect(b.slots.spec('sidebar.workspaces.workspace.row.trailing')).toEqual({ kind: 'list', scope: 'root', inline: true })
+    expect(b.slots.spec('sidebar.workspaces.workspace.row.action')).toEqual({ kind: 'list', scope: 'root' })
+    expect(b.slots.spec('sidebar.workspaces.workspace.row.hover')).toEqual({ kind: 'list', scope: 'root' })
 
     const rows = (key: RowListName) => b.slots.entries(key)
       .map(registration => [registration.options.id, registration.options.order, registration.component, registration.locale])

@@ -261,6 +261,9 @@ type SessionTreeProps = Pick<
   | 'useSessionAccess' | 'useWorkspaceAccess'
 > & PropsRenderSlots<
   | 'sidebar.workspaces.session.row.action'
+  | 'sidebar.workspaces.workspace.row.trailing'
+  | 'sidebar.workspaces.workspace.row.action'
+  | 'sidebar.workspaces.workspace.row.hover'
   | 'sidebar.session.row.trailing'
   | 'sidebar.session.row.leading'
   | 'sidebar.session.row.hover'
@@ -587,7 +590,8 @@ function SessionTree({
         <GroupProjectRow
           newShortcut={shortcuts.find(row => row.id === 'session.new')}
           group={group}
-          renderFactorySlot={renderFactorySlot} useContextMenu={useContextMenu} useContextMenuOpener={useContextMenuOpener}
+          renderSlot={renderSlot} renderFactorySlot={renderFactorySlot}
+          useContextMenu={useContextMenu} useContextMenuOpener={useContextMenuOpener}
           useWorkspaceAccess={useWorkspaceAccess}
           containsCurrentDescendant={currentAncestors.has(group.key)}
           home={home}

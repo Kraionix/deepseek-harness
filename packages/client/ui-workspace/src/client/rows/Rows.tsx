@@ -33,6 +33,9 @@ const DRAG_PREVIEW_PROPERTIES = [
   '--dsh-sidebar-paint-inset',
 ] as const
 
+/** Layout-neutral seat wrapper: absorbs clicks without adding a row box or gap. */
+const WORKSPACE_TRAILING_STYLE = { display: 'contents' } as const
+
 /** Drag data type carrying a dragged Session row's id. */
 const SESSION_DRAG_TYPE: SessionDragType = 'application/x-dsh-session'
 
@@ -51,6 +54,13 @@ type RowRenderSlots = PropsRenderSlots<
   | 'sidebar.session.row.trailing'
   | 'sidebar.session.row.leading'
   | 'sidebar.session.row.hover'
+>['renderSlot']
+
+/** Child-seat renderer threaded from the browser root to a Workspace header row. */
+type WorkspaceRowRenderSlots = PropsRenderSlots<
+  | 'sidebar.workspaces.workspace.row.trailing'
+  | 'sidebar.workspaces.workspace.row.action'
+  | 'sidebar.workspaces.workspace.row.hover'
 >['renderSlot']
 
 /** Row display title: blank rows show the localized New Session label. */
@@ -83,10 +93,12 @@ function createdLabel(createdAt: number, t: RowTranslate): string {
 }
 
 /** Hover-card body: workspace title, display directory path, absolute creation time. */
-function WorkspaceHoverContent({ label, cwd, createdAt, t }: {
+function WorkspaceHoverContent({ workspaceId, label, cwd, createdAt, renderSlot, t }: {
+  workspaceId: WorkspaceId
   label: string
   cwd: string | undefined
   createdAt: number
+  renderSlot: WorkspaceRowRenderSlots
   t: RowTranslate
 }) {
   return (
@@ -94,6 +106,7 @@ function WorkspaceHoverContent({ label, cwd, createdAt, t }: {
       <div className={css.hoverTitle}>{label}</div>
       <div className={css.hoverPath}>{cwd}</div>
       <div className={css.hoverTime}>{createdLabel(createdAt, t)}</div>
+      {renderSlot('sidebar.workspaces.workspace.row.hover', { workspaceId, displayTitle: label })}
     </div>
   )
 }
@@ -144,6 +157,7 @@ type ProjectRowItemProps = {
   home?: string | undefined
   t: RowTranslate
 } & Pick<WorkspaceBrowserProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'useContextMenuOpener' | 'useContextMenu'>
+  & { renderSlot: WorkspaceRowRenderSlots }
 
 /** The header actions one row offers; an absent create offers no New Session button. */
 interface ProjectRowActions {
@@ -193,7 +207,7 @@ function WorkspaceProjectRow({ workspaceId, ...props }: ProjectRowItemProps & { 
 
 function ProjectRow({
   group, containsCurrentDescendant = false, onToggle, drag: offeredDrag, home, newShortcut, t, actions,
-  renderFactorySlot, useContextMenuOpener, useContextMenu,
+  renderSlot, renderFactorySlot, useContextMenuOpener, useContextMenu,
 }: Omit<ProjectRowItemProps, 'onCreate'> & { actions: ProjectRowActions }) {
   const { getTriggerProps } = useContextMenu()
   const drag = actions.reorder ? offeredDrag : undefined
@@ -239,7 +253,14 @@ function ProjectRow({
       <span className={css.projectText}>
         <span className={css.title}>{label}</span>
       </span>
-      <span className={css.rowActions}>
+      {row.workspaceId !== undefined && (
+        <span style={WORKSPACE_TRAILING_STYLE} onClick={(e) => { e.stopPropagation() }}>
+          {renderSlot('sidebar.workspaces.workspace.row.trailing', {
+            workspaceId: row.workspaceId, displayTitle: label,
+          })}
+        </span>
+      )}
+      <span className={css.rowActions} onClick={(e) => { e.stopPropagation() }}>
         {workspaceMenuTarget !== undefined && (
           renderFactorySlot('contextMenu.button', {
             target: { kind: 'workspace', value: { ...workspaceMenuTarget, displayTitle: label } },
@@ -261,18 +282,23 @@ function ProjectRow({
             </button>
           </Tooltip>
         )}
+        {row.workspaceId !== undefined && renderSlot('sidebar.workspaces.workspace.row.action', {
+          workspaceId: row.workspaceId, displayTitle: label,
+        })}
       </span>
     </div>
   )
   // The ungrouped bucket has no backing Workspace: no card to show.
-  if (row.createdAt === undefined) return ownRow
+  if (row.createdAt === undefined || row.workspaceId === undefined) return ownRow
   return (
     <HoverCard
       anchor={ownRow}
       content={<WorkspaceHoverContent
+        workspaceId={row.workspaceId}
         label={row.label}
         cwd={row.cwd === undefined ? undefined : abbreviateHomePath(row.cwd, home)}
         createdAt={row.createdAt}
+        renderSlot={renderSlot}
         t={t}
       />}
       openDelayMs={800}

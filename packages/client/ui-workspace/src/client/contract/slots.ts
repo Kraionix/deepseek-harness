@@ -33,9 +33,12 @@
  *
  * The browser entry additionally declares `list` seats per Session row
  * (`sidebar.session.row.leading`, `sidebar.session.row.trailing`, and
- * `sidebar.session.row.hover`) for ambient row decorations. They receive only
- * the row's Session identity; a Session binding would activate and retain
- * every listed Session.
+ * `sidebar.session.row.hover`) for ambient row decorations, and per Workspace
+ * row (`sidebar.workspaces.workspace.row.trailing`,
+ * `sidebar.workspaces.workspace.row.action`, and
+ * `sidebar.workspaces.workspace.row.hover`). They receive only the row's
+ * Session or Workspace identity; a binding would activate and retain every
+ * listed object.
  */
 import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type {
@@ -141,6 +144,14 @@ export interface SessionRowTrailingOwnerProps {
   readonly sessionId: SessionId
 }
 
+/** Owner share of one real Workspace row seat: the row the seat belongs to. */
+export interface WorkspaceRowOwnerProps {
+  /** Workspace the row shows. */
+  readonly workspaceId: WorkspaceId
+  /** Row display title: the Workspace label the row shows. */
+  readonly displayTitle: string
+}
+
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotMap {
     /** Directory-flow hole under the conversation empty-state picker (declared by the WorkspacePicker entry). */
@@ -228,6 +239,33 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
      * contribute the action to the menu list as well for touch access.
      */
     'sidebar.workspaces.session.row.action': { kind: 'list'; scope: 'root'; owner: SessionRowOwnerProps }
+    /**
+     * Compact ambient content of one real Workspace row, in ascending `order`,
+     * rendered inline after the title and before the native action strip. The
+     * seat stays visible at rest and accepts indicators or compact interactive
+     * controls. Clicks inside the seat stay in the seat and do not toggle the
+     * row. The ungrouped bucket omits this seat. Occupants address their own
+     * data by Workspace id; they must not bind or retain the Workspace.
+     */
+    'sidebar.workspaces.workspace.row.trailing': {
+      kind: 'list'
+      scope: 'root'
+      inline: true
+      owner: WorkspaceRowOwnerProps
+    }
+    /**
+     * Hover actions of one real Workspace row, in ascending `order`, rendered
+     * in the row action strip after the native menu trigger and New Session
+     * button. Clicks inside the strip stay in the strip, so an entry needs no
+     * propagation handling. The ungrouped bucket omits this seat.
+     */
+    'sidebar.workspaces.workspace.row.action': { kind: 'list'; scope: 'root'; owner: WorkspaceRowOwnerProps }
+    /**
+     * Section of one real Workspace row's hover card below its native lines,
+     * in ascending `order`. Mounted only while that card is open; the ungrouped
+     * bucket omits this seat.
+     */
+    'sidebar.workspaces.workspace.row.hover': { kind: 'list'; scope: 'root'; owner: WorkspaceRowOwnerProps }
   }
 
   interface SlotFactoryMap {
@@ -542,6 +580,9 @@ export type WorkspaceBrowserProps =
   & PropsRenderSlots<
     | 'sidebar.workspaces.directoryFlow'
     | 'sidebar.workspaces.session.row.action'
+    | 'sidebar.workspaces.workspace.row.trailing'
+    | 'sidebar.workspaces.workspace.row.action'
+    | 'sidebar.workspaces.workspace.row.hover'
     | 'sidebar.session.row.trailing'
     | 'sidebar.session.row.leading'
     | 'sidebar.session.row.hover'

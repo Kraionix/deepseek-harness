@@ -834,6 +834,32 @@ describe('WorkspaceBrowser', () => {
     expect(rendered).toHaveBeenCalledWith('sidebar.workspaces.session.row.action', owner)
   })
 
+  it('threads Workspace-row child seats from the browser root to the row header', () => {
+    const rendered = vi.fn()
+    const renderSlot: WorkspaceBrowserProps['renderSlot'] = (name: string, owner: object) => {
+      rendered(name, owner)
+      if (name === 'sidebar.workspaces.workspace.row.trailing' && 'workspaceId' in owner) {
+        return <span data-seat="workspace-trailing" />
+      }
+      if (name === 'sidebar.workspaces.workspace.row.action' && 'workspaceId' in owner) {
+        return <span data-seat="workspace-action" />
+      }
+      return null
+    }
+    mount({
+      useSessions: hook(sessionState([summary('alpha-s', 1)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['alpha-s'])])),
+      renderSlot,
+    })
+    const owner = { workspaceId: wid('alpha'), displayTitle: 'alpha' }
+    expect(rendered).toHaveBeenCalledWith('sidebar.workspaces.workspace.row.trailing', owner)
+    expect(rendered).toHaveBeenCalledWith('sidebar.workspaces.workspace.row.action', owner)
+    expect(rendered).not.toHaveBeenCalledWith('sidebar.workspaces.workspace.row.hover', owner)
+    const row = screen.getByText('alpha').closest('[role="treeitem"]')
+    expect(row?.querySelector('[data-seat="workspace-trailing"]')).toBeTruthy()
+    expect(row?.querySelector('[data-seat="workspace-action"]')).toBeTruthy()
+  })
+
   it('shows five sessions by default and clears transient show-all when the Workspace collapses', () => {
     const items = Array.from({ length: 7 }, (_, index) => summary(`session-${index + 1}`, 7 - index))
     const b = mount({
